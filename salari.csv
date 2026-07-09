@@ -1,0 +1,18 @@
+categoria,serie,anno,valore,unita,fonte
+mediana_privato,Ticino,2022,5301,CHF,USTAT-UST
+mediana_privato,Ticino,2024,5393,CHF,USTAT-UST
+mediana_privato,Svizzera,2022,6510,CHF,USTAT-UST
+mediana_privato,Svizzera,2024,6722,CHF,USTAT-UST
+divario_ti_ch,percentuale,2022,18.6,%,USTAT-UST
+divario_ti_ch,percentuale,2024,19.8,%,USTAT-UST
+divario_frontalieri,percentuale,2021,20.2,%,USTAT
+divario_frontalieri,percentuale,2024,19.4,%,USTAT
+mediana_generale,Ticino,2024,5708,CHF,UST
+mediana_generale,Media CH,2024,7024,CHF,UST
+mediana_generale,Zurigo,2024,7502,CHF,UST
+settore_ch,Commercio dettaglio,2024,5214,CHF,UST
+settore_ch,Costruzioni,2024,6616,CHF,UST
+settore_ch,Commercio ingrosso,2024,7478,CHF,UST
+settore_ch,Meccanica,2024,7632,CHF,UST
+settore_ch,Farmaceutica,2024,10159,CHF,UST
+settore_ch,Banche,2024,10723,CHF,UST

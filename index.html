@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Osservatorio del divario salariale — Canton Ticino</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f5f7; --panel:#ffffff; --panel2:#f6f7f9; --line:#e3e7ed;
+    --txt:#1a2532; --body:#3c4a59; --muted:#5d6b7a; --accent:#c8102e; --accent2:#1f5a99;
+    --good:#177452; --warn:#9a6a12; --radius:12px;
+    --shadow:0 1px 2px rgba(16,24,40,.04),0 4px 14px rgba(16,24,40,.05);
+    --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+    --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--sans);background:var(--bg);color:var(--txt);line-height:1.55;
+    padding:0 22px 64px;-webkit-font-smoothing:antialiased;font-feature-settings:"cv05","cv11"}
+  .wrap{max-width:1180px;margin:0 auto}
+
+  header{padding:38px 0 26px;border-bottom:1px solid var(--line);margin-bottom:28px}
+  .flag{display:inline-flex;align-items:center;gap:8px;color:var(--accent);font-weight:700;
+    font-size:11.5px;letter-spacing:1.6px;text-transform:uppercase;margin-bottom:14px}
+  .flag::before{content:"";width:9px;height:9px;background:var(--accent)}
+  h1{font-family:var(--serif);font-size:42px;font-weight:700;letter-spacing:-.4px;line-height:1.12}
+  .sub{color:var(--muted);font-size:16px;margin-top:12px;max-width:780px}
+  .updated{color:var(--muted);font-size:12.5px;margin-top:14px}
+  .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);
+    margin-right:5px;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin:0 0 26px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 20px;box-shadow:var(--shadow)}
+  .kpi .lab{color:var(--muted);font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.7px}
+  .kpi .val{font-size:29px;font-weight:750;margin-top:9px;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+  .kpi .delta{font-size:12.5px;margin-top:6px;font-weight:600;font-variant-numeric:tabular-nums}
+  .delta.bad{color:var(--accent)} .delta.ok{color:var(--good)} .delta.neu{color:var(--muted)}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:24px;box-shadow:var(--shadow)}
+  .card h2{font-family:var(--serif);font-size:19px;font-weight:700;margin-bottom:4px;letter-spacing:-.2px}
+  .card .note{color:var(--muted);font-size:12.5px;margin-bottom:16px}
+  .card.full{grid-column:1 / -1}
+  .chartbox{position:relative;height:300px}
+  .chartbox.tall{height:340px}
+
+  .insight{background:var(--panel2);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;
+    padding:13px 16px;margin-top:16px;font-size:13.5px;color:var(--body)}
+  .insight b{color:var(--txt)}
+  .insight.blue{border-left-color:var(--accent2)}
+
+  /* Comparatore */
+  .comp-form{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-bottom:20px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label{color:var(--muted);font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.7px}
+  .field input,.field select{background:var(--panel);border:1px solid #cfd6df;color:var(--txt);
+    border-radius:8px;padding:10px 13px;font-size:16px;font-weight:600;min-width:190px;outline:none;
+    font-family:var(--sans);font-variant-numeric:tabular-nums;transition:border-color .15s,box-shadow .15s}
+  .field input:focus,.field select:focus{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(31,90,153,.12)}
+  .comp-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .res{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:15px 16px}
+  .res .lab{color:var(--muted);font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+  .res .val{font-size:23px;font-weight:750;margin-top:7px;font-variant-numeric:tabular-nums}
+  .res .sub2{font-size:12px;color:var(--muted);margin-top:4px}
+  .res .val.ok{color:var(--good)} .res .val.bad{color:var(--accent)}
+
+  /* Tabella salari in EUR */
+  table.fx{width:100%;border-collapse:collapse;font-size:13.5px}
+  table.fx th,table.fx td{padding:10px;text-align:right;border-bottom:1px solid var(--line);
+    font-variant-numeric:tabular-nums}
+  table.fx th:first-child,table.fx td:first-child{text-align:left}
+  table.fx th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.7px;font-weight:600}
+  table.fx td{color:var(--body)}
+  table.fx td.eur{color:var(--accent2);font-weight:700}
+
+  /* Falle regolatorie */
+  .faglie{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:6px}
+  .faglia{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .faglia .num{display:inline-flex;align-items:center;justify-content:center;width:27px;height:27px;
+    border-radius:7px;background:var(--accent);color:#fff;font-weight:800;font-size:13px;margin-bottom:11px}
+  .faglia h3{font-size:14.5px;font-weight:700;margin-bottom:6px;letter-spacing:-.1px}
+  .faglia p{font-size:13px;color:var(--body)}
+  .faglia p b{color:var(--txt)}
+  .faglia .src{display:block;margin-top:10px;font-size:11.5px;color:var(--muted)}
+  .faglia .src a{color:var(--accent2);text-decoration:none}
+  .faglia .src a:hover{text-decoration:underline}
+
+  /* Diritti */
+  .rights{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+  .right-item{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--good);
+    border-radius:0 10px 10px 0;padding:16px}
+  .right-item h3{font-size:13.5px;font-weight:700;margin-bottom:6px}
+  .right-item p{font-size:12.5px;color:var(--body)}
+  .right-item p b{color:var(--txt)}
+  .right-item a{color:var(--accent2);text-decoration:none}
+  .right-item a:hover{text-decoration:underline}
+
+  footer{margin-top:34px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:18px;line-height:1.7}
+  footer a{color:var(--accent2);text-decoration:none}
+  .tag{display:inline-block;background:var(--panel);border:1px solid var(--line);color:var(--muted);
+    font-size:11px;font-weight:600;padding:4px 10px;border-radius:6px;margin:2px 5px 2px 0}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}h1{font-size:30px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="flag">Canton Ticino · Mercato del lavoro</span>
+    <h1>Il divario salariale del Ticino</h1>
+    <p class="sub">Webapp sul divario retributivo tra il Ticino e il resto della Svizzera,
+      tra lavoratori residenti e frontalieri, e sull'effetto del cambio EUR/CHF sui salari —
+      con le regole che governano il mercato del lavoro, le loro falle documentate e i diritti
+      di chi lavora. Dati USTAT, UST, SECO e BCE (cambi).</p>
+    <p class="updated">Dati salariali: rilevazione 2024 · <span class="live-dot"></span>Cambio EUR/CHF:
+      <span id="fxUpdated">caricamento…</span></p>
+  </header>
+
+  <!-- KPI -->
+  <section class="kpis">
+    <div class="kpi">
+      <div class="lab">Mediana TI · privato</div>
+      <div class="val">5.393 CHF</div>
+      <div class="delta neu">+92 CHF dal 2022</div>
+    </div>
+    <div class="kpi">
+      <div class="lab">Mediana CH · privato</div>
+      <div class="val">6.722 CHF</div>
+      <div class="delta ok">+212 CHF dal 2022</div>
+    </div>
+    <div class="kpi">
+      <div class="lab">Divario TI vs CH</div>
+      <div class="val">19,8%</div>
+      <div class="delta bad">▲ era 18,6% nel 2022</div>
+    </div>
+    <div class="kpi">
+      <div class="lab">Divario frontalieri</div>
+      <div class="val">19,4%</div>
+      <div class="delta ok">▼ era 20,2% nel 2020–22</div>
+    </div>
+    <div class="kpi">
+      <div class="lab">Cambio · 1 EUR</div>
+      <div class="val" id="fxRate">…</div>
+      <div class="delta neu" id="fxInverse">&nbsp;</div>
+    </div>
+  </section>
+
+  <!-- ROW FX -->
+  <section class="grid">
+    <div class="card">
+      <h2>Cambio EUR/CHF · ultimi 5 anni</h2>
+      <p class="note">Quanti CHF per 1 EUR · tassi di riferimento BCE, aggiornati automaticamente</p>
+      <div class="chartbox"><canvas id="fxChart"></canvas></div>
+      <div class="insight blue" id="fxInsight">Caricamento dello storico del cambio…</div>
+    </div>
+    <div class="card">
+      <h2>Quanto valgono i salari in euro</h2>
+      <p class="note">Mediane 2024 convertite al cambio di oggi · lordi/mese</p>
+      <table class="fx">
+        <thead><tr><th>Serie</th><th>CHF</th><th>≈ EUR oggi</th></tr></thead>
+        <tbody id="fxTable">
+          <tr><td colspan="3">Caricamento…</td></tr>
+        </tbody>
+      </table>
+      <div class="insight">Un frontaliere che guadagna la mediana ticinese e spende in Italia porta a casa
+        l'equivalente di <b id="fxFrontEur">…</b>: più del doppio di uno stipendio mediano lombardo.
+        È il differenziale che alimenta la pressione al ribasso sui salari ticinesi — e ogni rafforzamento
+        del franco lo amplifica.</div>
+    </div>
+  </section>
+
+  <!-- COMPARATORE -->
+  <section class="card full" style="margin-top:16px">
+    <h2>Comparatore personale</h2>
+    <p class="note">Inserisci il tuo stipendio lordo mensile in CHF e vedi dove ti collochi (calcolo locale, nessun dato inviato)</p>
+    <div class="comp-form">
+      <div class="field">
+        <label for="compSalary">Stipendio lordo CHF/mese</label>
+        <input type="number" id="compSalary" value="5000" min="0" step="100">
+      </div>
+      <div class="field">
+        <label for="compStatus">Profilo</label>
+        <select id="compStatus">
+          <option value="residente">Residente in Ticino</option>
+          <option value="frontaliere">Frontaliere (spese in EUR)</option>
+        </select>
+      </div>
+    </div>
+    <div class="comp-results">
+      <div class="res">
+        <div class="lab">vs mediana Ticino (5.393)</div>
+        <div class="val" id="resTi">…</div>
+        <div class="sub2" id="resTiSub"></div>
+      </div>
+      <div class="res">
+        <div class="lab">vs mediana Svizzera (6.722)</div>
+        <div class="val" id="resCh">…</div>
+        <div class="sub2" id="resChSub"></div>
+      </div>
+      <div class="res">
+        <div class="lab">Equivalente in EUR oggi</div>
+        <div class="val" id="resEur">…</div>
+        <div class="sub2" id="resEurSub">al cambio BCE corrente</div>
+      </div>
+      <div class="res" id="resExtraBox">
+        <div class="lab" id="resExtraLab">vs mediana frontalieri (stima)</div>
+        <div class="val" id="resExtra">…</div>
+        <div class="sub2" id="resExtraSub"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROW 1 -->
+  <section class="grid" style="margin-top:16px">
+    <div class="card">
+      <h2>Mediana salariale: Ticino vs Svizzera</h2>
+      <p class="note">Settore privato · CHF lordi/mese · fonte USTAT–UST</p>
+      <div class="chartbox"><canvas id="medianChart"></canvas></div>
+      <div class="insight">Tra il 2022 e il 2024 il salario mediano ticinese è cresciuto meno della metà
+        di quello svizzero (<b>+92</b> contro <b>+212 CHF</b>): il divario si allarga invece di chiudersi.</div>
+    </div>
+    <div class="card">
+      <h2>Andamento del divario nel tempo</h2>
+      <p class="note">In % · quanto il Ticino sta sotto la mediana svizzera</p>
+      <div class="chartbox"><canvas id="gapChart"></canvas></div>
+      <div class="insight">Il divario TI–CH è passato dal <b>18,6%</b> al <b>19,8%</b>.
+        Il divario frontalieri–residenti resta alto ma si riduce leggermente al <b>19,4%</b>.</div>
+    </div>
+  </section>
+
+  <!-- ROW 2 -->
+  <section class="grid" style="margin-top:16px">
+    <div class="card">
+      <h2>Mediana generale 2024 · confronto regionale</h2>
+      <p class="note">Tutti i settori · CHF lordi/mese · fonte UST</p>
+      <div class="chartbox"><canvas id="regionChart"></canvas></div>
+      <div class="insight">Con <b>5.708 CHF</b> il Ticino è la regione con la mediana più bassa della Svizzera,
+        oltre <b>1.300 CHF</b> sotto la media nazionale e quasi <b>1.800</b> sotto Zurigo.</div>
+    </div>
+    <div class="card">
+      <h2>Divario per settore · riferimento nazionale</h2>
+      <p class="note">Mediana CH per branca 2024 · CHF lordi/mese · fonte UST</p>
+      <div class="chartbox"><canvas id="sectorChart"></canvas></div>
+      <div class="insight">La gerarchia salariale dipende molto dal <b>mix di settori</b>: dove pesano farmaceutica
+        e banche i salari salgono; commercio al dettaglio e costruzioni tirano la mediana verso il basso.</div>
+    </div>
+  </section>
+
+  <!-- CONTEXT -->
+  <section class="card full" style="margin-top:16px">
+    <h2>Perché il divario esiste — in breve</h2>
+    <p class="note">Sintesi del dibattito pubblico ticinese</p>
+    <p style="font-size:14px;color:#3c4a59;max-width:900px">
+      Circa <b>78.500 frontalieri</b> (I trimestre 2026, in lieve calo) attraversano ogni giorno il confine
+      e rappresentano quasi un <b>terzo</b> degli occupati in Ticino. La disponibilità di manodopera che accetta
+      salari calibrati sul costo della vita italiano esercita una pressione strutturale al ribasso — il cosiddetto
+      <b>dumping salariale</b>. Il cambio EUR/CHF è il moltiplicatore di questo meccanismo: più il franco
+      si rafforza, più uno stipendio ticinese vale in euro, più diventa attrattivo per chi vive in Italia.
+      Gli analisti sottolineano però che i frontalieri non sono la causa,
+      ma il sintomo: il nodo è la <b>regolamentazione</b> che permette alle aziende di sfruttare il
+      differenziale di costo tra le due sponde del confine. La sezione seguente documenta, fonti alla mano,
+      dove il sistema di regole non protegge i salari — e chi ne approfitta.
+    </p>
+    <div style="margin-top:14px">
+      <span class="tag">78.562 frontalieri (I trim. 2026)</span>
+      <span class="tag">~1/3 degli occupati</span>
+      <span class="tag">dumping salariale</span>
+      <span class="tag">perequazione −8 mln (2026)</span>
+      <span class="tag">ristorni fiscali</span>
+      <span class="tag" id="tagFx">cambio EUR/CHF live</span>
+    </div>
+  </section>
+
+  <!-- FALLE REGOLATORIE -->
+  <section class="card full" style="margin-top:16px">
+    <h2>Le regole del gioco — e le loro falle</h2>
+    <p class="note">Sei punti in cui la regolamentazione non protegge i salari · ricerca luglio 2026, fonti linkate</p>
+    <div class="faglie">
+      <div class="faglia">
+        <span class="num">1</span>
+        <h3>Il dumping salariale, di per sé, non è un reato</h3>
+        <p>Dove non vige un minimo vincolante (CCL obbligatorio, CNL o salario minimo legale), pagare
+          sotto i salari d'uso non è punibile. La Commissione tripartita può solo tentare la
+          <b>conciliazione</b> con l'azienda e, dopo abusi «ripetuti», proporre un contratto normale di
+          lavoro. Gli arretrati non arrivano da soli: deve reclamarli il lavoratore, per via civile.</p>
+        <span class="src">Fonte: <a href="https://www4.ti.ch/dfe/de/usml/contrattidi-lavoro/rischio-dumping-salariale-misure-daccompagnamento" target="_blank" rel="noopener">USML — misure d'accompagnamento</a></span>
+      </div>
+      <div class="faglia">
+        <span class="num">2</span>
+        <h3>Mozione Ettlin: il CCL batte il minimo cantonale</h3>
+        <p>Giugno 2025: il Consiglio nazionale approva (109 a 76) la modifica per cui i CCL di
+          obbligatorietà generale <b>prevalgono sui salari minimi cantonali</b>. Nei settori coperti,
+          paghe sotto il minimo ticinese torneranno legali se il CCL le prevede. Lo stesso Consiglio
+          federale aveva giudicato la mozione in contrasto con principi costituzionali.</p>
+        <span class="src">Fonti: <a href="https://www.swissinfo.ch/ita/cn:-ccl-devono-prevalere-su-salari-minimi-cantonali/89529930" target="_blank" rel="noopener">swissinfo</a> · <a href="https://www.laregione.ch/cantone/ticino/1929639/ccl-salario-mozione-ticino-ettlin" target="_blank" rel="noopener">laRegione</a></span>
+      </div>
+      <div class="faglia">
+        <span class="num">3</span>
+        <h3>Il minimo cantonale è il 55% della mediana — nazionale</h3>
+        <p>Nel 2026 il salario minimo ticinese vale <b>20.00–20.50 CHF/h</b> (≈3.500–3.600 CHF/mese
+          a tempo pieno), un terzo sotto la mediana cantonale: è ancorato al 55% della mediana
+          <b>svizzera</b> per settore. Salirà a 21.75–22.25 CHF solo dal <b>2030</b>, e non si applica
+          dove esiste un CCL obbligatorio.</p>
+        <span class="src">Fonte: <a href="https://www4.ti.ch/dfe/de/usml/salariominimo/salario-minimo-cantonale" target="_blank" rel="noopener">USML — salario minimo cantonale</a></span>
+      </div>
+      <div class="faglia">
+        <span class="num">4</span>
+        <h3>Controlli a campione: ~9% delle aziende l'anno</h3>
+        <p>La Tripartita ticinese controlla in media <b>~3.700 aziende</b> l'anno su oltre 40.600
+          (≈9%; ~15% includendo i controlli settoriali). Statisticamente un'azienda può aspettarsi
+          un controllo <b>ogni 7–10 anni</b>. I sindacati chiedono da anni più ispettori del lavoro.</p>
+        <span class="src">Fonti: <a href="https://mps-ti.ch/2026/02/dumping-salariale-e-controlli-in-ticino/" target="_blank" rel="noopener">analisi MPS 2026</a> · <a href="https://www4.ti.ch/dfe/de/commissione-tripartita-in-materia-di-libera-circolazione-delle-persone/home" target="_blank" rel="noopener">Commissione tripartita TI</a></span>
+      </div>
+      <div class="faglia">
+        <span class="num">5</span>
+        <h3>Distacchi e padroncini: basta una notifica online</h3>
+        <p>Sotto i <b>90 giorni</b> l'impresa estera non ha bisogno di permessi: una notifica online
+          8 giorni prima dell'inizio dei lavori. Le condizioni salariali svizzere valgono sulla carta,
+          ma la verifica è ex post e a campione (a livello CH: 26% dei distaccati, 31% dei padroncini).
+          Nel 2025 in Svizzera: 1.784 multe e 509 divieti di prestare servizio.</p>
+        <span class="src">Fonti: <a href="https://www.seco.admin.ch/seco/it/home/Arbeit/Personenfreizugigkeit_Arbeitsbeziehungen/freier-personenverkehr-ch-eu-und-flankierende-massnahmen.html" target="_blank" rel="noopener">SECO</a> · <a href="https://www4.ti.ch/dfe/de/usml/notificareunattivita-lucrativa/notificare-unattivita-lucrativa" target="_blank" rel="noopener">USML — notifiche</a></span>
+      </div>
+      <div class="faglia">
+        <span class="num">6</span>
+        <h3>Vecchi e nuovi frontalieri: due regimi fiscali</h3>
+        <p>Dall'accordo del 2023, chi era già assunto al 17.7.2023 resta tassato <b>solo in Svizzera</b>;
+          i «nuovi» frontalieri subiscono la tassazione concorrente anche in Italia (franchigia 10.000 €).
+          Stesso lavoro, netto diverso — e per l'azienda il costo non cambia. Telelavoro ammesso fino al
+          25%; dal 2026 i redditi svizzeri finiscono automaticamente nella precompilata italiana.</p>
+        <span class="src">Fonti: <a href="https://www.ocst.ch/pdf/Vacemecum%20Frontalieri.pdf" target="_blank" rel="noopener">vademecum OCST</a> · <a href="https://fiscomania.com/accordo-frontalieri-svizzera/" target="_blank" rel="noopener">Fiscomania</a></span>
+      </div>
+    </div>
+    <div class="insight" style="margin-top:16px">La lettura d'insieme: le tutele esistono ma sono
+      <b>perimetrali</b> — scattano solo dove c'è un minimo vincolante, i controlli coprono una frazione
+      del mercato e la riforma in arrivo (Ettlin) <b>indebolisce</b> l'unico strumento universale che il
+      Ticino si era dato con il voto popolare. In questo perimetro poroso, il differenziale di costo
+      italo-svizzero fa il resto.</div>
+  </section>
+
+  <!-- DIRITTI -->
+  <section class="card full" style="margin-top:16px">
+    <h2>I tuoi diritti — cosa puoi fare concretamente</h2>
+    <p class="note">Per chi lavora in Ticino, residente o frontaliere · strumenti ufficiali e gratuiti</p>
+    <div class="rights">
+      <div class="right-item">
+        <h3>1 · Verifica il tuo minimo</h3>
+        <p>Controlla il salario minimo del tuo settore (dipende dal codice NOGA dell'azienda) e i CNL in
+          vigore: <a href="https://www4.ti.ch/dfe/de/usml/salariominimo/salario-minimo-cantonale" target="_blank" rel="noopener">salario minimo cantonale</a> ·
+          <a href="https://www4.ti.ch/dfe/de/usml/contrattidi-lavoro/contratti-normali-di-lavoro" target="_blank" rel="noopener">contratti normali di lavoro</a>.
+          Confronta poi con il calcolatore statistico nazionale
+          <a href="https://www.gate.bfs.admin.ch/salarium/public/index.html#/start" target="_blank" rel="noopener">Salarium (UST)</a>.</p>
+      </div>
+      <div class="right-item">
+        <h3>2 · Segnala un abuso</h3>
+        <p>Sospetti dumping? La segnalazione all'autorità cantonale è
+          <a href="https://www4.ti.ch/dfe/de/usml/segnalareabusi-salariali/segnalare-casi-di-abusi-salariali" target="_blank" rel="noopener">prevista ufficialmente (USML)</a>
+          e fa scattare le verifiche della Tripartita. Nei settori con CCL intervengono le commissioni
+          paritetiche.</p>
+      </div>
+      <div class="right-item">
+        <h3>3 · Recupera gli arretrati</h3>
+        <p>Se sei stato pagato sotto un minimo vincolante hai diritto alla <b>differenza</b>. Le cause
+          di lavoro fino a 30.000 CHF seguono la procedura semplificata e sono <b>senza spese
+          processuali</b> — puoi agire anche dopo la fine del rapporto.</p>
+      </div>
+      <div class="right-item">
+        <h3>4 · Fatti assistere</h3>
+        <p>I sindacati seguono vertenze salariali di residenti e frontalieri:
+          <a href="https://www.unia.ch/it" target="_blank" rel="noopener">Unia</a> ·
+          <a href="https://www.ocst.ch" target="_blank" rel="noopener">OCST</a>.
+          Per il quadro fiscale frontalieri: <a href="https://www.ufis.it" target="_blank" rel="noopener">UFIS</a>.</p>
+      </div>
+      <div class="right-item">
+        <h3>5 · Sapere dove ti collochi</h3>
+        <p>Usa il <b>comparatore personale</b> qui sopra: la trasparenza salariale è la prima difesa
+          contro le paghe fuori mercato. Se il tuo stipendio è molto sotto la mediana del tuo profilo,
+          i punti 1–4 sono la strada.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <b>Fonti dati:</b>
+    USTAT — Ufficio di statistica del Cantone Ticino ·
+    UST/BFS — Ufficio federale di statistica ·
+    SECO — rapporti sulle misure d'accompagnamento ·
+    USML — Ufficio per la sorveglianza del mercato del lavoro (TI) ·
+    Cambi: BCE via <a href="https://frankfurter.dev" target="_blank" rel="noopener">Frankfurter API</a> (aggiornamento automatico nei giorni lavorativi) ·
+    Rassegna: tvsvizzera.it, cdt.ch, swissinfo.ch, tio.ch, laRegione.ch, comozero.it.<br>
+    La sezione «regole e falle» sintetizza norme e dibattito in corso (ricerca luglio 2026): non è consulenza
+    legale — per il tuo caso specifico rivolgiti a un sindacato o a un legale.<br>
+    Nota metodologica: i dati per settore sono a livello svizzero (riferimento) e non specifici del Ticino.
+    Le cifre sono mediane lorde mensili nel settore privato salvo dove indicato "tutti i settori".
+    La mediana frontalieri nel comparatore è una <b>stima</b> derivata applicando il divario del 19,4% alla mediana ticinese.
+    Dataset salariale da aggiornare alla pubblicazione della prossima rilevazione biennale.
+  </footer>
+</div>
+
+<script>
+const MUTED = "#5d6b7a", GRID = "rgba(26,37,50,.08)";
+Chart.defaults.color = MUTED;
+Chart.defaults.font.size = 12.5;
+Chart.defaults.font.family = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
+
+// ---- Dati salariali (rilevazione 2024, CHF lordi/mese) ----
+const MEDIANA_TI = 5393, MEDIANA_CH = 6722, MEDIANA_TI_GEN = 5708;
+const DIVARIO_FRONTALIERI = 0.194; // frontalieri guadagnano ~19,4% meno dei residenti
+const MEDIANA_FRONTALIERI_STIMA = Math.round(MEDIANA_TI * (1 - DIVARIO_FRONTALIERI));
+
+const fmtCHF = v => v.toLocaleString('it-CH', {maximumFractionDigits: 0}) + ' CHF';
+const fmtEUR = v => v.toLocaleString('it-CH', {maximumFractionDigits: 0}) + ' EUR';
+const fmtPct = v => (v > 0 ? '+' : '') + v.toFixed(1).replace('.', ',') + '%';
+
+// ---- Cambio EUR/CHF live ----
+let rateEURCHF = null;   // 1 EUR = x CHF
+let rateCHFEUR = null;   // 1 CHF = y EUR
+
+async function loadFxLatest() {
+  let date = null;
+  try {
+    const r = await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=CHF');
+    const j = await r.json();
+    rateEURCHF = j.rates.CHF;
+    date = j.date;
+  } catch (e) {
+    try { // fallback gratuito senza chiave
+      const r = await fetch('https://open.er-api.com/v6/latest/EUR');
+      const j = await r.json();
+      rateEURCHF = j.rates.CHF;
+      date = new Date(j.time_last_update_utc).toISOString().slice(0, 10);
+    } catch (e2) {
+      rateEURCHF = 0.94; // valore indicativo offline
+      date = null;
+    }
+  }
+  rateCHFEUR = 1 / rateEURCHF;
+  renderFxUI(date);
+  renderComparatore();
+}
+
+function renderFxUI(date) {
+  document.getElementById('fxRate').innerHTML =
+    rateEURCHF.toFixed(4) + ' <span style="font-size:16px;font-weight:600;color:var(--muted)">CHF</span>';
+  document.getElementById('fxInverse').textContent = '1 CHF = ' + rateCHFEUR.toFixed(4) + ' EUR';
+  document.getElementById('fxUpdated').textContent = date
+    ? 'tasso BCE del ' + new Date(date).toLocaleDateString('it-CH')
+    : 'offline — valore indicativo';
+
+  const rows = [
+    ['Mediana Ticino (privato)', MEDIANA_TI],
+    ['Mediana Svizzera (privato)', MEDIANA_CH],
+    ['Mediana Ticino (tutti i settori)', MEDIANA_TI_GEN],
+    ['Mediana frontalieri (stima)', MEDIANA_FRONTALIERI_STIMA],
+  ];
+  document.getElementById('fxTable').innerHTML = rows.map(([lab, chf]) =>
+    `<tr><td>${lab}</td><td>${chf.toLocaleString('it-CH')}</td><td class="eur">${Math.round(chf * rateCHFEUR).toLocaleString('it-CH')}</td></tr>`
+  ).join('');
+
+  document.getElementById('fxFrontEur').textContent = fmtEUR(Math.round(MEDIANA_TI * rateCHFEUR)) + '/mese';
+}
+
+// ---- Storico cambio 5 anni (campionato a fine mese) ----
+async function loadFxHistory() {
+  const start = new Date();
+  start.setFullYear(start.getFullYear() - 5);
+  const from = start.toISOString().slice(0, 10);
+  try {
+    const r = await fetch(`https://api.frankfurter.dev/v1/${from}..?base=EUR&symbols=CHF`);
+    const j = await r.json();
+    // un punto per mese: ultimo giorno lavorativo disponibile
+    const byMonth = {};
+    for (const [d, v] of Object.entries(j.rates)) byMonth[d.slice(0, 7)] = {d, v: v.CHF};
+    const points = Object.values(byMonth).sort((a, b) => a.d.localeCompare(b.d));
+
+    new Chart(document.getElementById('fxChart'), {
+      type: 'line',
+      data: {
+        labels: points.map(p => p.d.slice(0, 7)),
+        datasets: [{
+          label: '1 EUR in CHF', data: points.map(p => p.v),
+          borderColor: '#1f5a99', backgroundColor: 'rgba(31,90,153,.08)',
+          tension: .25, fill: true, pointRadius: 0, borderWidth: 2.5
+        }]
+      },
+      options: {responsive: true, maintainAspectRatio: false,
+        scales: {y: {grid: {color: GRID}, ticks: {callback: v => v.toFixed(2)}},
+          x: {grid: {display: false}, ticks: {maxTicksLimit: 10}}},
+        plugins: {legend: {display: false},
+          tooltip: {callbacks: {label: c => '1 EUR = ' + c.parsed.y.toFixed(4) + ' CHF'}}}}
+    });
+
+    const first = points[0].v, last = points[points.length - 1].v;
+    const chg = (last / first - 1) * 100;
+    const eurGain = Math.round(MEDIANA_TI / last - MEDIANA_TI / first);
+    document.getElementById('fxInsight').innerHTML = chg < 0
+      ? `In 5 anni l'euro ha perso il <b>${Math.abs(chg).toFixed(1).replace('.', ',')}%</b> sul franco:
+         a parità di stipendio, la mediana ticinese vale oggi <b>${eurGain.toLocaleString('it-CH')} EUR in più</b>
+         al mese rispetto a 5 anni fa. Il franco forte rende il lavoro in Ticino sempre più attrattivo per i frontalieri.`
+      : `In 5 anni l'euro ha guadagnato il <b>${chg.toFixed(1).replace('.', ',')}%</b> sul franco:
+         a parità di stipendio, la mediana ticinese vale oggi <b>${Math.abs(eurGain).toLocaleString('it-CH')} EUR in meno</b> al mese rispetto a 5 anni fa.`;
+  } catch (e) {
+    document.getElementById('fxInsight').textContent =
+      'Storico del cambio non disponibile (offline). Ricarica la pagina con una connessione attiva.';
+  }
+}
+
+// ---- Comparatore personale ----
+function renderComparatore() {
+  const sal = parseFloat(document.getElementById('compSalary').value) || 0;
+  const status = document.getElementById('compStatus').value;
+
+  const dTi = (sal / MEDIANA_TI - 1) * 100;
+  const dCh = (sal / MEDIANA_CH - 1) * 100;
+  const setRes = (id, subId, delta, label) => {
+    const el = document.getElementById(id);
+    el.textContent = fmtPct(delta);
+    el.className = 'val ' + (delta >= 0 ? 'ok' : 'bad');
+    document.getElementById(subId).textContent = delta >= 0
+      ? 'sopra la mediana ' + label : 'sotto la mediana ' + label;
+  };
+  setRes('resTi', 'resTiSub', dTi, 'ticinese');
+  setRes('resCh', 'resChSub', dCh, 'svizzera');
+
+  const eurEl = document.getElementById('resEur');
+  if (rateCHFEUR) {
+    eurEl.textContent = fmtEUR(Math.round(sal * rateCHFEUR));
+    eurEl.className = 'val';
+    document.getElementById('resEurSub').textContent =
+      'al cambio 1 CHF = ' + rateCHFEUR.toFixed(4) + ' EUR';
+  } else {
+    eurEl.textContent = '…';
+  }
+
+  if (status === 'frontaliere') {
+    const dFr = (sal / MEDIANA_FRONTALIERI_STIMA - 1) * 100;
+    document.getElementById('resExtraLab').textContent =
+      'vs mediana frontalieri (stima ' + MEDIANA_FRONTALIERI_STIMA.toLocaleString('it-CH') + ')';
+    setRes('resExtra', 'resExtraSub', dFr, 'frontalieri (stima)');
+  } else {
+    document.getElementById('resExtraLab').textContent = 'Gap annuo vs mediana svizzera';
+    const gapY = Math.round((MEDIANA_CH - sal) * 12);
+    const el = document.getElementById('resExtra');
+    el.textContent = (gapY > 0 ? '−' : '+') + Math.abs(gapY).toLocaleString('it-CH') + ' CHF';
+    el.className = 'val ' + (gapY > 0 ? 'bad' : 'ok');
+    document.getElementById('resExtraSub').textContent = gapY > 0
+      ? 'quanto "lasci sul tavolo" in un anno rispetto alla mediana CH'
+      : 'quanto guadagni in più in un anno rispetto alla mediana CH';
+  }
+}
+document.getElementById('compSalary').addEventListener('input', renderComparatore);
+document.getElementById('compStatus').addEventListener('change', renderComparatore);
+
+// ---- Grafici salariali statici (rilevazione 2024) ----
+new Chart(document.getElementById('medianChart'), {
+  type:'bar',
+  data:{
+    labels:['2022','2024'],
+    datasets:[
+      {label:'Ticino', data:[5301,5393], backgroundColor:'#c8102e', borderRadius:6},
+      {label:'Svizzera', data:[6510,6722], backgroundColor:'#1f5a99', borderRadius:6}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{beginAtZero:false,grid:{color:GRID},ticks:{callback:v=>v.toLocaleString('it-CH')+" CHF"}},
+      x:{grid:{display:false}}},
+    plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y.toLocaleString('it-CH')+' CHF'}}}}
+});
+
+new Chart(document.getElementById('gapChart'), {
+  type:'line',
+  data:{
+    labels:['2020–22','2024'],
+    datasets:[
+      {label:'Divario TI vs CH', data:[18.6,19.8], borderColor:'#c8102e',
+        backgroundColor:'rgba(200,16,46,.09)', tension:.3, fill:true, pointRadius:5, borderWidth:3},
+      {label:'Divario frontalieri vs residenti', data:[20.2,19.4], borderColor:'#b7791f',
+        backgroundColor:'rgba(183,121,31,.08)', tension:.3, fill:true, pointRadius:5, borderWidth:3, borderDash:[6,4]}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{grid:{color:GRID},ticks:{callback:v=>v+'%'},suggestedMin:17,suggestedMax:21},
+      x:{grid:{display:false}}},
+    plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y+'%'}}}}
+});
+
+new Chart(document.getElementById('regionChart'), {
+  type:'bar',
+  data:{
+    labels:['Ticino','Media CH','Zurigo'],
+    datasets:[{label:'Mediana 2024', data:[5708,7024,7502],
+      backgroundColor:['#c8102e','#1f5a99','#177452'], borderRadius:6}]
+  },
+  options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+    scales:{x:{grid:{color:GRID},ticks:{callback:v=>v.toLocaleString('it-CH')}},y:{grid:{display:false}}},
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.x.toLocaleString('it-CH')+' CHF'}}}}
+});
+
+new Chart(document.getElementById('sectorChart'), {
+  type:'bar',
+  data:{
+    labels:['Commercio dettaglio','Costruzioni','Commercio ingrosso','Meccanica','Farmaceutica','Banche'],
+    datasets:[{label:'Mediana CH', data:[5214,6616,7478,7632,10159,10723],
+      backgroundColor:'#1f5a99', borderRadius:5}]
+  },
+  options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+    scales:{x:{grid:{color:GRID},ticks:{callback:v=>v.toLocaleString('it-CH')}},y:{grid:{display:false}}},
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.x.toLocaleString('it-CH')+' CHF'}}}}
+});
+
+// ---- Avvio ----
+renderComparatore();
+loadFxLatest();
+loadFxHistory();
+</script>
+</body>
+</html>
